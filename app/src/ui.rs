@@ -330,19 +330,20 @@ impl App {
         self.events.iter().rev().find(|e| e.state == "start" && now.saturating_sub(e.ms) < 180_000)
     }
 
+    /// The new plugin is already on the SD card, but the console has not been restarted
+    fn updated(&self) -> bool {
+        let last = self.events.iter().rev().find(|e| e.state == "ok" && (e.cmd == "reboot" || e.cmd.starts_with("update")));
+        last.is_some_and(|e| e.cmd != "reboot" && store::epoch_ms().saturating_sub(e.ms) < 3_600_000)
+    }
+
     /// It is normal to lose the connection for a moment after a restart or when switching apps
-    fn transition(&self) -> Option<&'static str> {
-        if self.running().is_some_and(|e| e.cmd.starts_with("launch ")) {
+    fn transition(&self, link: &Link) -> Option<&'static str> {
+        let old = *link == Link::Old;
+        if !old && self.running().is_some_and(|e| e.cmd.starts_with("launch ")) {
             return Some(tr("Switching apps…"));
         }
         let e = self.events.iter().rev().find(|e| e.state == "ok" && matches!(e.cmd.split(' ').next(), Some("reboot" | "launch" | "menu" | "shutdown")))?;
-        let age = store::epoch_ms().saturating_sub(e.ms);
-        match e.cmd.split(' ').next()? {
-            "reboot" if age < 75_000 => Some(tr("Restarting the console…")),
-            "launch" | "menu" if age < 25_000 => Some(tr("Switching apps…")),
-            "shutdown" => Some(tr("Console turned off")),
-            _ => None,
-        }
+        after(&e.cmd, store::epoch_ms().saturating_sub(e.ms), old)
     }
 
     // ---- Pieces ----
@@ -404,7 +405,7 @@ impl App {
     fn header(&mut self, s: &Shared, w: f32) {
         let t = self.t;
         let online = s.link == Link::Online;
-        let moving = if online { None } else { self.transition() };
+        let moving = if online { None } else { self.transition(&s.link) };
         let st = |k: &str| s.status[k].as_str().unwrap_or("").to_string();
         let (dot, title, sub) = match &s.link {
             Link::Online => {
@@ -412,10 +413,16 @@ impl App {
                     1..=2 => format!("  ·  {}", tr("GamePad battery low")),
                     _ => String::new(),
                 };
-                let view = if s.status["view_only"] == true { format!("  ·  {}", tr("View only")) } else { String::new() };
+                let view = match s.status["view_reason"].as_str() {
+                    _ if s.status["view_only"] != true => String::new(),
+                    Some("paused") => format!("  ·  {}", tr("Control paused")),
+                    _ => format!("  ·  {}", tr("View only")),
+                };
                 (t.ok, st("title"), format!("{}  ·  {}{battery}{view}", trf("Connected at {0}", &[&s.host]), trf("System {0}", &[&st("system")])))
             }
             _ if moving.is_some() => (t.warn, moving.unwrap().to_string(), tr("The connection comes back on its own").into()),
+            Link::Old if self.updated() => (t.warn, tr("Plugin updated").into(), tr("Restart to use the new plugin").into()),
+            Link::Old => (t.warn, tr("The plugin needs an update").into(), format!("{}  ·  {}", trf("Connected at {0}", &[&s.host]), tr("Not encrypted"))),
             Link::Searching => (t.warn, tr("Connecting…").into(), tr("Waiting for the console").into()),
             Link::Offline(e) => (t.err, tr("Not connected").into(), {
                 let e = message(e);
@@ -424,12 +431,18 @@ impl App {
             }),
         };
         // Labels change length with the language: the buttons are measured and placed from the right
-        let busy = !online && self.running().map_or(false, |e| e.cmd == "find");
+        let busy = !online && self.running().map_or(false, |e| e.cmd == "find" || e.cmd.starts_with("update"));
         let row: Vec<(&str, &str, Act, bool, bool)> = if online {
             vec![
                 (tr("Menu"), "\u{E80F}", Act::Risky(cmd("menu")), true, false),
                 (tr("Restart"), "\u{E72C}", Act::Risky(cmd("reboot")), true, false),
                 (tr("Turn off"), "\u{E7E8}", Act::Risky(cmd("shutdown")), true, false),
+            ]
+        } else if s.link == Link::Old && moving.is_none() {
+            let done = self.updated();
+            vec![
+                (if busy { tr("Updating…") } else { tr("Update") }, "\u{E896}", Act::Cmd(cmd("update")), !busy, !busy && !done),
+                (tr("Restart"), "\u{E72C}", Act::Risky(cmd("reboot")), !busy, done),
             ]
         } else {
             vec![(if busy { tr("Searching…") } else { tr("Find console") }, "\u{E721}", Act::Cmd(cmd("find")), !busy, !busy)]
@@ -495,7 +508,9 @@ impl App {
                 self.focus_ring(to, 2.0, &Act::Image);
             }
         } else {
-            let (icon, msg) = if s.link != Link::Online {
+            let (icon, msg) = if s.link == Link::Old && self.transition(&s.link).is_none() {
+                ("\u{E72E}", if self.updated() { tr("Restart to use the new plugin") } else { tr("The plugin on the console is older and does not encrypt the connection. Update it and then restart the console.") }.to_string())
+            } else if s.link != Link::Online {
                 ("\u{E7F4}", tr("The console screen will appear here once it connects.").to_string())
             } else if !s.frame_error.is_empty() {
                 ("\u{E7BA}", trf("No image: {0}", &[&message(&s.frame_error)]))
@@ -512,6 +527,21 @@ impl App {
         let t = self.t;
         self.g.fill(a, 10.0, t.panel);
         let on = s.link == Link::Online && s.status["view_only"] != true;
+        // Why the buttons do nothing, and what to do about it
+        let why = match s.status["view_reason"].as_str() {
+            _ if s.link != Link::Online || on => "",
+            Some("paused") => tr("Control is paused because nobody used it for a while. Hold L, R and + on the GamePad to allow it."),
+            Some("setting") => tr("The console only lets you watch. To change it, open the Aroma plugin menu on the console: CafeDeckPilot, PC access."),
+            Some("system") => tr("This app could erase the console: from the PC you can only watch."),
+            _ => "",
+        };
+        if !why.is_empty() {
+            let h = self.g.para(why, F::Body, 0.0, 0.0, a.w - 48.0, None, true);
+            let y = a.y + (a.h - h - 30.0) / 2.0;
+            self.g.text("\u{E72E}", F::Icon, r(a.x, y, a.w, 24.0), t.dim, 1);
+            self.g.para(why, F::Body, a.x + 24.0, y + 30.0, a.w - 48.0, Some(t.text), true);
+            return;
+        }
         let y = a.y + (a.h - 128.0) / 2.0;
         let key = |me: &mut App, area: R, label: &str, font: F, button: &str, radius: f32| {
             let act = Act::Cmd(vec!["press".into(), button.into()]);
@@ -670,7 +700,12 @@ impl App {
         let now = store::epoch_ms();
         let note = self.events.iter().rev().find(|e| e.state == "note" && now.saturating_sub(e.ms) < 600_000).map(|e| (e.who.clone(), e.text.clone()));
         let (head, body, col) = match self.running() {
-            Some(e) => (trf("{0} · running, {1} s", &[&who_name(&e.who), &(now.saturating_sub(e.ms) / 1000)]), describe(&e.cmd, s), t.accent),
+            Some(e) => {
+                // A plugin that is already new asks somebody at the console
+                let ask = e.cmd.starts_with("update") && s.link == Link::Online;
+                let what = if ask { tr("Accept it on the console: hold L, R and + on the GamePad. You have one minute.").into() } else { describe(&e.cmd, s) };
+                (trf("{0} · running, {1} s", &[&who_name(&e.who), &(now.saturating_sub(e.ms) / 1000)]), what, t.accent)
+            }
             None => match note {
                 Some((who, text)) => (who_name(&who).to_string(), text, t.accent),
                 None => (tr("Idle").into(), tr("Everything done to your console shows up here.").into(), t.dim),
@@ -1297,6 +1332,20 @@ pub fn run() {
     }
 }
 
+/// What the console is doing some milliseconds after an order that takes the connection away
+fn after(order: &str, ms: u64, old: bool) -> Option<&'static str> {
+    // An older plugin still answers for a moment. Later, it means that the console is already back
+    if old && ms > 12_000 {
+        return None;
+    }
+    match order.split(' ').next()? {
+        "reboot" if ms < 75_000 => Some(tr("Restarting the console…")),
+        "launch" | "menu" if ms < 25_000 => Some(tr("Switching apps…")),
+        "shutdown" => Some(tr("Console turned off")),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1308,6 +1357,16 @@ mod tests {
         let order = |by_type| app_order(types(), by_type).iter().map(|x| x.0).collect::<Vec<_>>();
         assert_eq!(order(false), [0, 1, 2, 3, 4, 5]);
         assert_eq!(order(true), [2, 1, 3, 0, 4, 5]);
+    }
+
+    #[test]
+    fn the_last_order_never_hides_that_the_plugin_is_old() {
+        for order in ["shutdown", "reboot", "menu", "launch 0005000010101d00"] {
+            assert!(after(order, 2_000, true).is_some() && after(order, 2_000, false).is_some());
+            assert_eq!(after(order, 13_000, true), None);
+        }
+        assert!(after("shutdown", u64::MAX, false).is_some());
+        assert_eq!(after("reboot", 75_000, false), None);
     }
 
     #[test]

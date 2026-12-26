@@ -44,7 +44,8 @@ you can watch in the window what they are doing.
 - saves full-quality captures as JPEG
 - lists everything done to the console, who asked for it and how it ended
 - has a complete command line for scripts and AI agents
-- only answers to PCs that have your key
+- only answers to PCs that have your key, and encrypts everything between them
+- asks on the console before updating the plugin, and can let the PC only watch
 - has the [13 languages of the Wii U](#languages) inside the `.exe`, and picks the one your console uses
 - draws with Direct2D in software: no OpenGL, no Vulkan, nothing else to install
 
@@ -55,7 +56,7 @@ you can watch in the window what they are doing.
 ### 1. Download it
 
 **[Download the latest version](https://github.com/haiscs/CafeDeckPilot/releases/latest)**: get
-`CafeDeckPilot-1.1.1.zip` and unzip it. Inside are the plugin (`CafeDeckPilot.wps`) and the program
+`CafeDeckPilot-1.2.0.zip` and unzip it. Inside are the plugin (`CafeDeckPilot.wps`) and the program
 for the PC (`CafeDeckPilot.exe`). There is no installer, it doesn't need administrator rights, and
 there is nothing else to download: no Rust, no Python, no Visual C++ Redistributable.
 
@@ -76,8 +77,8 @@ that folder and run this, with the letter of your SD card:
 .\CafeDeckPilot.exe setup D:
 ```
 
-This creates a random key and saves it in two places: next to the `.exe` (`config.json`) and on the
-SD card (`wiiu/CafeDeckPilot/key.txt`). Don't share either file.
+This creates a random key and saves it in two places: next to the `.exe` (`config.json`, encrypted by
+Windows) and on the SD card (`wiiu/CafeDeckPilot/key.txt`). Don't share either file.
 
 The `.exe` isn't signed, so Windows SmartScreen may warn you the first time. Click **More info** and
 then **Run anyway**.
@@ -92,6 +93,8 @@ of the console.
 Open `CafeDeckPilot.exe` and click **Find console**. If Windows Firewall asks, allow private networks.
 
 That's it: the screen of your console shows up in the window.
+
+Coming from an earlier version? See [Updating](docs/USER_GUIDE.md#updating).
 
 ---
 
@@ -199,15 +202,25 @@ the [user guide](docs/USER_GUIDE.md#command-line).
 
 ## Is it safe?
 
-- **Only your PC.** Every command and every reply is signed (HMAC-SHA256) with your key, which never
-  travels over the network. Connections from outside a private network are rejected.
-- **Not encrypted.** Somebody already inside your network could see the pictures and files going by,
-  but could not send commands. Don't open port 4810 on your router.
+- **Only your PC.** Nothing works without your key, and the key never travels over the network.
+  Connections from outside a private network are rejected.
+- **Encrypted.** Nobody else on your network can see the pictures, files and commands going by, change
+  them or repeat them. It uses the [Noise](https://noiseprotocol.org) protocol, with new keys for each connection.
+- **The console has the last word.** An update of the plugin has to be accepted on the GamePad. After one
+  hour without any PC, control is paused until you allow it there. And you can let the PC only watch.
+- **Your key is encrypted on the PC** for your Windows user, so a copy of `config.json` is useless elsewhere.
 - **Internal files are read-only.** The plugin has no command to write, delete or rename them. On the
   SD card it writes only its log, its settings and its own updates.
 - **Accounts and keys stay on the console.** Their folders can be listed, but not copied.
 - **System Settings and System Transfer are view-only**, because the console can be formatted there.
 - **No telemetry and no internet.** The PC only talks to your console.
+
+> [!WARNING]
+> **Don't leave an FTP server running on the console.** FTP lets anybody on your network read the SD card,
+> and your key is there. Turn it on only while you use it. Don't open port 4810 on your router either.
+
+What it can't stop: a virus already running on your PC with your user can use CafeDeckPilot like you do.
+More details, and how to report a problem, in [Security](SECURITY.md).
 
 Homebrew always carries some risk. Make a NAND backup first, and use this at your own risk.
 
@@ -229,11 +242,13 @@ Homebrew always carries some risk. Make a NAND backup first, and use this at you
 
 Checked on **one** American console (system 5.5.6) with Aroma: connection, captures of both screens,
 buttons, touch, the left stick, opening apps, menu, restart, turning it off, the file explorer, copies, updating the
-plugin and the language detection with a console in Latin American Spanish and in English.
+plugin and the language detection with a console in Latin American Spanish and in English. Also the encrypted
+connection, attacks from the same network with and without the key, view only and the pause.
 
 Inside games, only captures and a button press on the title screen of *Mario Kart 8* were checked.
 
-Not checked on a real console yet: the other languages (tested with the simulator), the effect of the
+Not checked on a real console yet: holding L, R and + by hand to accept (it was tested with a special
+version of the plugin that pretends to be the GamePad), the other languages (tested with the simulator), the effect of the
 right stick, playing a whole game from the PC, control with the GamePad turned off, game discs, and
 European and Japanese consoles. If you try any of these, please open an issue and tell how it went.
 
@@ -246,7 +261,7 @@ European and Japanese consoles. If you try any of these, please open an issue an
 - **[Architecture](docs/ARCHITECTURE.md)**: how it's built, and the protocol.
 - **[Testing](docs/TESTING.md)**: the simulator and what the tests cover.
 - **[Translating](docs/TRANSLATING.md)**: how to fix or add a language.
-- **[Security](SECURITY.md)**: how to report a security problem in private.
+- **[Security](SECURITY.md)**: what it protects, what it doesn't, and how to report a problem in private.
 - **[Changelog](CHANGELOG.md)**: what changed in each version.
 
 ---

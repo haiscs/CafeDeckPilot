@@ -22,9 +22,9 @@ WUMS_ROOT := $(DEVKITPRO)/wums
 #-------------------------------------------------------------------------------
 TARGET		:=	CafeDeckPilot
 BUILD		:=	build
-SOURCES		:=	src
+SOURCES		:=	src lib/monocypher
 DATA		:=	data
-INCLUDES	:=	src
+INCLUDES	:=	src lib/monocypher
 
 #-------------------------------------------------------------------------------
 # options for code generation

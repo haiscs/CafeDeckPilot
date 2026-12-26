@@ -58,7 +58,8 @@ Control my Wii U with CafeDeckPilot.exe, from this folder. Use only these comman
 8. Ask me before you delete, overwrite, buy or post anything, and before you restart or turn off the console.
 9. You can make mistakes. If you make one, stop and tell me right away, even if you think you fixed it.
 10. If you aren't sure what is on the screen, stop and ask me.
-11. Never open or show config.json or key.txt.
+11. If it says that control is paused or that the PC can only watch, ask me. Only I can change it, on the console.
+12. Never open or show config.json or key.txt.
 ```
 
 Then say what you want, for example: *Open Mario Kart 8 and tell me when the title screen appears.*
@@ -95,9 +96,9 @@ These are made-up examples of what an AI could end up saying:
 - **Keep the approvals of your AI turned on.** Avoid modes that run everything without asking.
 - **Ask for one small task at a time**, and check the result yourself.
 - **Do the delicate things by hand:** deleting saves, buying in the eShop, and anything about your account.
-- **To stop it**, stop the AI first. You can also turn off *Allow control from the PC* in the Aroma plugin menu
-  of the console (L + D-pad down + −).
+- **To stop it**, stop the AI first. You can also set *PC access* to *View only* or *Off* in the Aroma plugin menu
+  of the console (L + D-pad down + −). The AI can't change it back, and with *View only* it can still tell you what it sees.
 
-CafeDeckPilot also sets some limits: the files of the internal drives are read-only, and *System Settings* and
-*System Transfer* can't be controlled from the PC. It **can't** stop an AI from deleting a save or accepting
-something inside a game or another app.
+CafeDeckPilot also sets some limits: the files of the internal drives are read-only, *System Settings* and
+*System Transfer* can't be controlled from the PC, and an update of the plugin has to be accepted on the GamePad. It
+**can't** stop an AI from deleting a save or accepting something inside a game or another app.

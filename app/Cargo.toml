@@ -1,6 +1,6 @@
 [package]
 name = "cafedeckpilot"
-version = "1.1.1"
+version = "1.2.0"
 edition = "2021"
 authors = ["Hailey_SS (https://github.com/haiscs)"]
 description = "See and control your Wii U from your PC over the local network"
@@ -11,8 +11,10 @@ name = "CafeDeckPilot"
 path = "src/main.rs"
 
 [dependencies]
-hmac = "0.12"
-sha2 = "0.10"
+hmac = "0.13"
+sha2 = "0.11"
+# Encrypted connection: Noise protocol, only with the pieces that are used
+snow = { version = "0.10.3", default-features = false, features = ["std", "default-resolver", "use-curve25519", "use-chacha20poly1305", "use-sha2"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 # 0.58 ships the import libraries for the GNU toolchain: neither Visual Studio nor binutils is needed

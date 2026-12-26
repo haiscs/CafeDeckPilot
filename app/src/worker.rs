@@ -19,6 +19,8 @@ pub struct Frame {
 pub enum Link {
     Searching,
     Online,
+    /// The console answers, but with a plugin that does not encrypt: it has to be updated first
+    Old,
     Offline(String),
 }
 
@@ -107,6 +109,16 @@ pub fn run(state: State, rx: Receiver<Vec<String>>, hwnd: isize) {
         let host = store::load().ok().and_then(|c| c["host"].as_str().map(String::from)).unwrap_or_default();
         // Automatic queries give way: if a command is running, try again later
         let mut b = match ops::connect(Duration::ZERO) {
+            Ok(b) if b.old() => {
+                fails = 0;
+                next_status = Instant::now() + Duration::from_secs(3);
+                let mut s = state.lock().unwrap();
+                s.link = Link::Old;
+                s.host = host;
+                drop(s);
+                changed();
+                continue;
+            }
             Ok(b) => b,
             Err(e) if e == BUSY => continue,
             Err(e) => {

@@ -14,8 +14,8 @@ Each file in [`app/lang`](../app/lang) is a list of pairs: the English text and 
 Regional variants have only what changes: `fr-CA` starts from `fr-FR`, `es-ES` from `es-419`, and `en-GB`
 from the English in the code.
 
-The three messages the console shows on its own screen are in
-[`plugin/src/i18n.cpp`](../plugin/src/i18n.cpp).
+The texts the console shows on its own screen, messages and settings, are in
+[`plugin/src/i18n.cpp`](../plugin/src/i18n.cpp). Use the same words as in the window.
 
 ## Adding a language
 

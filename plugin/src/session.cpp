@@ -30,15 +30,46 @@ std::string jsonEscape(const char *s) {
     return r;
 }
 
-static bool readLine(Io &io, std::string &line, int secs) {
-    line.clear();
-    char c;
-    while (line.size() < MAX_LINE) {
-        if (!io.readExact(&c, 1, secs)) return false;
-        if (c == '\n') return true;
-        line += c;
+bool Channel::send(Kind kind, const void *data, size_t size, uint64_t until) {
+    auto *from = (const uint8_t *) data;
+    do {
+        size_t n     = size < PART - HEAD ? size : PART - HEAD;
+        size_t total = (HEAD + n + BLOCK - 1) / BLOCK * BLOCK; // the exact length would give away what it is
+        uint8_t *p   = mPart + 2;
+        p[0]         = kind;
+        p[1]         = n == size;
+        p[2]         = (uint8_t) (n >> 8);
+        p[3]         = (uint8_t) n;
+        if (n) memcpy(p + HEAD, from, n);
+        memset(p + HEAD + n, 0, total - HEAD - n);
+        mNoise.seal(p, total);
+        total += NOISE_TAG;
+        mPart[0] = (uint8_t) (total >> 8);
+        mPart[1] = (uint8_t) total;
+        if (!mIo.writeAll(mPart, 2 + total, until)) return false;
+        from += n;
+        size -= n;
+    } while (size);
+    return true;
+}
+
+Channel::Result Channel::receive(Kind kind, void *dst, size_t max, size_t &size, uint64_t until) {
+    size = 0;
+    for (bool first = true;; first = false) {
+        uint8_t head[2];
+        if (!mIo.readExact(head, 2, until)) return first ? CLOSED : CUT;
+        size_t total = (size_t) head[0] << 8 | head[1];
+        if (total < BLOCK + NOISE_TAG || total > PART + NOISE_TAG) return INVALID;
+        if (!mIo.readExact(mPart, total, until)) return CUT;
+        total -= NOISE_TAG;
+        if (!mNoise.open(mPart, total)) return ALTERED;
+        size_t n = (size_t) mPart[2] << 8 | mPart[3];
+        if (mPart[0] != kind || n > total - HEAD || n > max - size) return INVALID;
+        memcpy((uint8_t *) dst + size, mPart + HEAD, n);
+        size += n;
+        if (mPart[1]) return OK;
+        if (!n) return INVALID; // it could go on forever
     }
-    return false;
 }
 
 static std::vector<std::string> split(const std::string &s) {
@@ -53,44 +84,36 @@ static std::vector<std::string> split(const std::string &s) {
     return v;
 }
 
-static bool reply(Io &io, const std::string &key, const std::string &context, const Response &r) {
-    const void *p      = r.data ? (const void *) r.data : r.text.data();
-    size_t n           = r.data ? r.size : r.text.size();
-    std::string status = r.ok ? "OK" : "ERR";
-    HmacSha256 mac(key);
-    mac.update("S|" + context + "|" + status + "|");
-    mac.update(p, n);
-    std::string head = status + " " + std::to_string(n) + " " + mac.finishHex() + "\n";
-    return io.writeAll(head.data(), head.size()) && (n == 0 || io.writeAll(p, n));
+// Everything else changes something on the console
+static bool onlyLooks(const std::string &command) {
+    for (auto *c : {"status", "titles", "log", "shot", "ls", "stat", "read"}) {
+        if (command == c) return true;
+    }
+    return false;
 }
 
-void runSession(Io &io, const std::string &key, const std::string &nonce, Backend &backend) {
-    std::string hello = "WUB1 " + nonce + "\n";
-    if (!io.writeAll(hello.data(), hello.size())) return;
+static bool reply(Io &io, Channel &channel, const Response &r) {
+    size_t n = r.data ? r.size : r.text.size();
+    // At least 64 KB per second
+    return channel.send(r.ok ? Channel::REPLY : Channel::FAILURE, r.data ? (const void *) r.data : r.text.data(), n, io.now() + REPLY_MS + n / 64);
+}
 
-    bool authenticated = false;
-    long expected      = 1;
-    std::string line;
-    // A client that has not authenticated yet has only a few seconds to send its first command
-    while (readLine(io, line, authenticated ? 30 : 5)) {
-        size_t a = line.find(' ');
-        size_t b = a == std::string::npos ? a : line.find(' ', a + 1);
-        size_t c = b == std::string::npos ? b : line.find(' ', b + 1);
-        if (c == std::string::npos) return backend.onReject("malformed command");
-        std::string seq = line.substr(0, a), cnonce = line.substr(a + 1, b - a - 1), mac = line.substr(b + 1, c - b - 1), cmd = line.substr(c + 1);
+void runSession(Io &io, Noise &noise, Backend &backend) {
+    Channel channel(io, noise);
+    char line[MAX_LINE];
+    for (uint64_t limit = FIRST_COMMAND_MS;; limit = NEXT_COMMAND_MS) {
+        uint64_t until = io.now() + limit;
+        size_t n;
+        auto got = channel.receive(Channel::COMMAND, line, sizeof(line), n, until);
+        if (got != Channel::OK && io.now() >= until) return backend.onReject("the command did not arrive in time");
+        if (got == Channel::CLOSED) return; // the PC has finished
+        if (got == Channel::ALTERED) return backend.onReject("altered or repeated message");
+        if (got != Channel::OK) return backend.onReject("malformed message");
 
-        std::string context = nonce + "|" + cnonce + "|" + seq;
-        HmacSha256 h(key);
-        h.update("C|" + context + "|" + cmd);
-        // No explanations for a wrong key: the connection is closed
-        if (!secureEquals(h.finishHex(), mac)) return backend.onReject("wrong signature (different key or altered command)");
-        if (seq != std::to_string(expected)) return backend.onReject("unexpected command number");
-        expected++;
-        if (!authenticated) {
-            authenticated = true;
-            backend.onAuthenticated();
+        std::string cmd(line, n);
+        for (unsigned char c : cmd) {
+            if (c < 0x20 || c == 0x7F) return backend.onReject("malformed command");
         }
-
         auto args = split(cmd);
         if (args.empty()) return backend.onReject("empty command");
 
@@ -100,26 +123,26 @@ void runSession(Io &io, const std::string &key, const std::string &nonce, Backen
             if (args.size() != 3 || !parseInt(args[1], 1, MAX_UPLOAD, size)) return backend.onReject("invalid file size");
             body = (uint8_t *) malloc(size);
             if (!body) {
-                reply(io, key, context, fail("out of memory"));
+                reply(io, channel, fail("out of memory"));
                 return;
             }
-            if (!io.readExact(body, size, 30)) {
+            if (channel.receive(Channel::FILE_DATA, body, size, n, io.now() + UPLOAD_MS) != Channel::OK || n != (size_t) size) {
                 free(body);
-                backend.onReject("the file arrived incomplete");
-                return;
+                return backend.onReject("the file arrived incomplete");
             }
             if (!secureEquals(sha256Hex(body, size), args[2])) {
                 free(body);
                 backend.onReject("the file arrived damaged");
-                reply(io, key, context, fail("the file arrived damaged"));
+                reply(io, channel, fail("the file arrived damaged"));
                 return;
             }
         }
         bool sent;
         {
-            Response r = backend.handle(args, body, (size_t) size);
+            const char *why = onlyLooks(args[0]) ? nullptr : backend.viewOnly(args[0]);
+            Response r      = why ? fail(why) : backend.handle(args, body, (size_t) size);
             free(body);
-            sent = reply(io, key, context, r);
+            sent = reply(io, channel, r);
         }
         backend.afterReply();
         if (!sent) return backend.onReject("could not send the reply");

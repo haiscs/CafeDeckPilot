@@ -69,14 +69,14 @@ void Sha256::finish(uint8_t out[32]) {
     }
 }
 
-HmacSha256::HmacSha256(const std::string &key) {
+HmacSha256::HmacSha256(const void *key, size_t len) {
     uint8_t k[64] = {};
-    if (key.size() > 64) {
+    if (len > 64) {
         Sha256 s;
-        s.update(key.data(), key.size());
+        s.update(key, len);
         s.finish(k);
     } else {
-        memcpy(k, key.data(), key.size());
+        memcpy(k, key, len);
     }
     uint8_t ipad[64];
     for (int i = 0; i < 64; i++) {
@@ -86,14 +86,44 @@ HmacSha256::HmacSha256(const std::string &key) {
     inner.update(ipad, 64);
 }
 
-std::string HmacSha256::finishHex() {
-    uint8_t d[32];
-    inner.finish(d);
+void HmacSha256::finish(uint8_t out[32]) {
+    inner.finish(out);
     Sha256 outer;
     outer.update(opad, 64);
-    outer.update(d, 32);
-    outer.finish(d);
+    outer.update(out, 32);
+    outer.finish(out);
+}
+
+std::string HmacSha256::finishHex() {
+    uint8_t d[32];
+    finish(d);
     return toHex(d, 32);
+}
+
+// The first byte tells the three uses of the state apart
+void Random::mix(const void *data, size_t len) {
+    HmacSha256 h(state, 32);
+    h.update("m", 1);
+    h.update(data, len);
+    h.finish(state);
+}
+
+void Random::take(void *out, size_t len) {
+    auto *p = (uint8_t *) out;
+    for (uint32_t i = 0; len; i++) {
+        uint8_t block[32];
+        HmacSha256 h(state, 32);
+        h.update("o", 1);
+        h.update(&i, sizeof(i));
+        h.finish(block);
+        size_t n = len < 32 ? len : 32;
+        memcpy(p, block, n);
+        p += n;
+        len -= n;
+    }
+    HmacSha256 next(state, 32);
+    next.update("n", 1);
+    next.finish(state);
 }
 
 std::string toHex(const uint8_t *data, size_t len) {

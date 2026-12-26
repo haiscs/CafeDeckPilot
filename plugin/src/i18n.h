@@ -2,7 +2,12 @@
 #pragma once
 #include <nn/acp/title.h>
 
-enum class Msg { AllowControl, Connected, KeyMissing };
+enum class Msg {
+    Access, Off, View, Control, Pause, Never, // settings menu
+    Connected, KeyMissing,
+    UpdateQuestion, ControlQuestion, Updated, ControlAllowed,
+    Count
+};
 
 // Reads the language and region again. Called every time an application starts.
 void languageRefresh();

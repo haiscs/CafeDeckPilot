@@ -1,25 +1,21 @@
 #include "server.h"
 #include "backend.h"
 #include "crypto.h"
-#include "i18n.h"
+#include "gate.h"
+#include "input.h"
 #include "log.h"
-#include "session.h"
-#include <arpa/inet.h>
-#include <cerrno>
+#include "screen.h"
 #include <coreinit/cache.h>
+#include <coreinit/dynload.h>
 #include <coreinit/systeminfo.h>
 #include <coreinit/thread.h>
 #include <coreinit/time.h>
 #include <cstdio>
 #include <cstring>
 #include <malloc.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
+#include <monocypher.h>
 #include <nn/ac.h>
 #include <notifications/notifications.h>
-#include <sys/select.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
 #define KEY_PATH "fs:/vol/external01/wiiu/CafeDeckPilot/key.txt"
 
@@ -31,55 +27,8 @@ namespace {
     bool sAnnounced               = false;
     bool sKeyWarning              = false;
 
-    // Waits in short steps so it can stop when the application closes
-    bool waitFd(int fd, bool write, int secs) {
-        for (int i = 0; i < secs * 5 && !sStop; i++) {
-            fd_set set;
-            FD_ZERO(&set);
-            FD_SET(fd, &set);
-            timeval tv = {0, 200000};
-            int r      = select(fd + 1, write ? nullptr : &set, write ? &set : nullptr, nullptr, &tv);
-            if (r > 0) return true;
-            if (r < 0) return false;
-        }
-        return false;
-    }
-
-    struct SocketIo : Io {
-        int fd;
-        char buf[4096];
-        size_t pos = 0, len = 0;
-        explicit SocketIo(int f) : fd(f) {}
-
-        bool readExact(void *dst, size_t want, int secs) override {
-            auto *p = (char *) dst;
-            while (want) {
-                if (pos == len) {
-                    if (!waitFd(fd, false, secs)) return false;
-                    ssize_t n = recv(fd, buf, sizeof(buf), 0);
-                    if (n <= 0) return false;
-                    pos = 0;
-                    len = n;
-                }
-                size_t n = len - pos < want ? len - pos : want;
-                memcpy(p, buf + pos, n);
-                pos += n; p += n; want -= n;
-            }
-            return true;
-        }
-
-        bool writeAll(const void *src, size_t n) override {
-            auto *p = (const char *) src;
-            while (n) {
-                if (!waitFd(fd, true, 10)) return false;
-                ssize_t w = send(fd, p, n < 32768 ? n : 32768, 0);
-                if (w <= 0) return false;
-                p += w;
-                n -= w;
-            }
-            return true;
-        }
-    };
+    // The secret numbers of the encryption come from here. Only one thread uses it at a time
+    Random sRandom;
 
     bool isPrivate(uint32_t ip) {
         return (ip >> 24) == 10 || (ip >> 20) == 0xAC1 || (ip >> 16) == 0xC0A8;
@@ -97,17 +46,51 @@ namespace {
         return key;
     }
 
-    std::string makeNonce(const std::string &key) {
-        static uint32_t counter = 0;
-        struct {
-            OSTime time, sys;
-            uint32_t tick, counter;
-        } seed = {OSGetTime(), OSGetSystemTime(), (uint32_t) OSGetSystemTick(), ++counter};
-        HmacSha256 h(key);
-        h.update("nonce");
-        h.update(&seed, sizeof(seed));
-        return h.finishHex().substr(0, 32);
-    }
+    struct ConsoleHost : Host {
+        uint64_t now() override { return OSTicksToMilliseconds(OSGetSystemTime()); }
+        bool stopping() override { return sStop; }
+        bool allowed(uint32_t ip) override { return isPrivate(ip); }
+        void random(void *out, size_t size) override {
+            OSTime t[2] = {OSGetSystemTime(), OSGetTime()};
+            sRandom.mix(t, sizeof(t));
+            sRandom.take(out, size);
+        }
+        void mixRandom(const void *data, size_t size) override { sRandom.mix(data, size); }
+
+        void serve(Io &io, Noise &noise, const char *peer) override {
+            gGuard.seen(now());
+            welcome(peer);
+            WiiUBackend backend(sStop, peer);
+            runSession(io, noise, backend);
+            backend.finish();
+            gGuard.lastSeen = now(); // a long file does not count as time without a PC
+        }
+
+        // Once for each address since the console was turned on, so nobody connects without being noticed
+        static void welcome(const char *peer) {
+            static std::string known = " ";
+            std::string who          = std::string(peer) + " ";
+            if (known.find(" " + who) != std::string::npos) return;
+            if (!screenSay(std::string(msg(Msg::Connected)) + " (" + peer + ")")) return;
+            if (known.size() > 500) known = " ";
+            known += who;
+        }
+
+        // Anybody on the network can cause these: they must not fill the log nor wear out the SD card
+        void rejected(const char *peer, const char *why) override {
+            static uint64_t next   = 0;
+            static unsigned hidden = 0;
+            if (now() < next) {
+                hidden++;
+                return;
+            }
+            char more[48] = "";
+            if (hidden) snprintf(more, sizeof(more), " (and %u more since the previous line)", hidden);
+            LOG("rejected %s: %s%s", peer, why, more);
+            hidden = 0;
+            next   = now() + 30000;
+        }
+    };
 
     void announce() {
         if (sAnnounced) return;
@@ -140,11 +123,12 @@ namespace {
         addr.sin_family      = AF_INET;
         addr.sin_port        = htons(CDP_PORT);
         addr.sin_addr.s_addr = htonl(INADDR_ANY);
-        if (bind(fd, (sockaddr *) &addr, sizeof(addr)) < 0 || listen(fd, 1) < 0) {
+        if (bind(fd, (sockaddr *) &addr, sizeof(addr)) < 0 || listen(fd, 8) < 0) {
             logServerError("bind/listen");
-            close(fd);
+            socketClose(fd);
             return -1;
         }
+        socketNoWait(fd);
         return fd;
     }
 
@@ -161,6 +145,8 @@ namespace {
         ACInitialize();
         ACConnectAsync();
 
+        ConsoleHost host;
+        Gate gate(host, key);
         int server = -1;
         while (!sStop) {
             if (server < 0) {
@@ -173,45 +159,63 @@ namespace {
                 LOG("listening on port %d", CDP_PORT);
             }
             announce();
-            fd_set set;
-            FD_ZERO(&set);
-            FD_SET(server, &set);
-            timeval tv = {0, 200000};
-            int r      = select(server + 1, &set, nullptr, nullptr, &tv);
-            if (r == 0) continue;
-            sockaddr_in peer = {};
-            socklen_t len    = sizeof(peer);
-            int client       = r < 0 ? -1 : accept(server, (sockaddr *) &peer, &len);
-            if (client < 0) {
+            if (!gate.step(server, 200)) {
                 logServerError("accept");
-                close(server);
+                gate.clear();
+                socketClose(server);
                 server = -1;
                 OSSleepTicks(OSMillisecondsToTicks(100));
-                continue;
             }
-            uint32_t ip = ntohl(peer.sin_addr.s_addr);
-            char from[20];
-            snprintf(from, sizeof(from), "%u.%u.%u.%u", (unsigned) (ip >> 24), (unsigned) (ip >> 16 & 255), (unsigned) (ip >> 8 & 255), (unsigned) (ip & 255));
-            if (isPrivate(ip)) {
-                int on = 1;
-                setsockopt(client, IPPROTO_TCP, TCP_NODELAY, &on, sizeof(on));
-                SocketIo io(client);
-                WiiUBackend backend(sStop, from);
-                runSession(io, key, makeNonce(key), backend);
-                backend.finish();
-            } else {
-                LOG("rejected %s: not a local network", from);
+            if (inputConfirmed() && gGuard.paused) {
+                gGuard.paused = false;
+                LOG("control allowed on the console");
+                screenSay(msg(Msg::ControlAllowed));
             }
-            shutdown(client, SHUT_RDWR);
-            close(client);
         }
-        if (server >= 0) close(server);
+        gate.clear();
+        if (server >= 0) socketClose(server);
         ACFinalize();
         return 0;
     }
 } // namespace
 
 bool serverStopping() { return sStop; }
+
+void serverSeed() {
+    const void *stack = __builtin_frame_address(0);
+    OSTime clocks[2]  = {OSGetTime(), OSGetSystemTime()};
+    sRandom.mix(clocks, sizeof(clocks));
+    sRandom.mix(&stack, sizeof(stack));
+
+    // The random number generator of the system. Games have no permission to use it, but the Wii U Menu does, and it is
+    // the first thing that the console opens. Once is enough: from then on, each number comes from the previous ones.
+    // Without it, everything works the same; the only loss is that somebody who records the connection and steals the key
+    // later could try to work out the numbers of that day from the clock.
+    static bool done = false;
+    OSDynLoad_Module nss;
+    if (done || OSDynLoad_Acquire("nlibnss.rpl", &nss) != OS_DYNLOAD_OK) return;
+    int32_t (*init)()                  = nullptr;
+    int32_t (*finish)()                = nullptr;
+    int32_t (*ready)()                 = nullptr;
+    int32_t (*random)(void *, int32_t) = nullptr;
+    auto find = [&](const char *name, auto &f) { return OSDynLoad_FindExport(nss, OS_DYNLOAD_EXPORT_FUNC, name, (void **) &f) == OS_DYNLOAD_OK && f; };
+    int32_t r = -1;
+    if (find("NSSInit", init) && find("NSSFinish", finish) && find("NSSLibReady", ready) && find("NSSGetRandom", random)) {
+        alignas(0x40) uint8_t bytes[0x40] = {};
+        bool closed                       = ready() < 0; // the application may be using it already
+        r                                 = closed ? init() : 0;
+        if (r == 0) {
+            r = random(bytes, sizeof(bytes));
+            if (r == 0) sRandom.mix(bytes, sizeof(bytes));
+            if (closed) finish();
+        }
+        crypto_wipe(bytes, sizeof(bytes));
+    }
+    OSDynLoad_Release(nss);
+    done = r == 0;
+    if (done) LOG("random numbers of the system: ok");
+    else LOG("this application can't ask the system for random numbers (%08x)", (unsigned) r);
+}
 
 void serverStart() {
     if (sThread) return;

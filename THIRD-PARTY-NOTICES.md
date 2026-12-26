@@ -7,24 +7,36 @@ are compatible with it. Where a crate offers several licenses, it is used under 
 
 | Crate | Version | License used | Copyright |
 |---|---|---|---|
-| [block-buffer](https://crates.io/crates/block-buffer) | 0.10.4 | MIT | Copyright (c) 2018-2019 The RustCrypto Project Developers |
+| [aead](https://crates.io/crates/aead) | 0.6.1 | MIT | Copyright (c) 2019-2026 The RustCrypto Project Developers; Copyright (c) 2019 MobileCoin, LLC |
+| [block-buffer](https://crates.io/crates/block-buffer) | 0.12.3 | MIT | Copyright (c) 2018-2025 The RustCrypto Project Developers |
 | [cfg-if](https://crates.io/crates/cfg-if) | 1.0.5 | MIT | Copyright (c) 2014 Alex Crichton |
-| [cpufeatures](https://crates.io/crates/cpufeatures) | 0.2.17 | MIT | Copyright (c) 2020-2025 The RustCrypto Project Developers |
-| [crypto-common](https://crates.io/crates/crypto-common) | 0.1.7 | MIT | Copyright (c) 2021 RustCrypto Developers |
-| [digest](https://crates.io/crates/digest) | 0.10.7 | MIT | Copyright (c) 2017 Artyom Pavlov |
+| [chacha20](https://crates.io/crates/chacha20) | 0.10.2 | MIT | Copyright (c) 2019-2026 The RustCrypto Project Developers |
+| [chacha20poly1305](https://crates.io/crates/chacha20poly1305) | 0.11.0 | MIT | Copyright (c) 2019-2026 The RustCrypto Project Developers |
+| [cipher](https://crates.io/crates/cipher) | 0.5.3 | MIT | Copyright (c) 2016-2025 RustCrypto Developers |
+| [cmov](https://crates.io/crates/cmov) | 0.5.4 | MIT | Copyright (c) 2022-2026 The RustCrypto Project Developers |
+| [const-oid](https://crates.io/crates/const-oid) | 0.10.3 | MIT | Copyright (c) 2020-2026 The RustCrypto Project Developers |
+| [cpufeatures](https://crates.io/crates/cpufeatures) | 0.3.2 | MIT | Copyright (c) 2020-2026 The RustCrypto Project Developers |
+| [crypto-common](https://crates.io/crates/crypto-common) | 0.2.2 | MIT | Copyright (c) 2021-2026 RustCrypto Developers |
+| [ctutils](https://crates.io/crates/ctutils) | 0.4.9 | MIT | Copyright (c) 2025-2026 The RustCrypto Project Developers |
+| [curve25519-dalek](https://crates.io/crates/curve25519-dalek) | 5.1.0 | BSD-3-Clause | Copyright (c) 2016-2021 isis agora lovecruft. All rights reserved.; Copyright (c) 2016-2021 Henry de Valence. All rights reserved.; Copyright (c) 2025-2026 The Beneficial AI Foundation. All rights reserved. |
+| [digest](https://crates.io/crates/digest) | 0.11.3 | MIT | Copyright (c) 2017-2025 RustCrypto Developers; Copyright (c) 2017 Artyom Pavlov |
 | [equivalent](https://crates.io/crates/equivalent) | 1.0.3 | MIT | Copyright (c) 2016--2023 |
 | [foldhash](https://crates.io/crates/foldhash) | 0.2.0 | Zlib | Copyright (c) 2024 Orson Peters |
-| [generic-array](https://crates.io/crates/generic-array) | 0.14.7 | MIT | Copyright (c) 2015 Bartłomiej Kamiński |
 | [hashbrown](https://crates.io/crates/hashbrown) | 0.17.2 | MIT | Copyright (c) 2016 Amanieu d'Antras |
-| [hmac](https://crates.io/crates/hmac) | 0.12.1 | MIT | Copyright (c) 2017 Artyom Pavlov |
+| [hmac](https://crates.io/crates/hmac) | 0.13.0 | MIT | Copyright (c) 2017 Artyom Pavlov |
+| [hybrid-array](https://crates.io/crates/hybrid-array) | 0.4.16 | MIT | Copyright (c) 2022-2026 The RustCrypto Project Developers |
 | [indexmap](https://crates.io/crates/indexmap) | 2.15.0 | MIT | Copyright (c) 2016--2017 |
+| [inout](https://crates.io/crates/inout) | 0.2.6 | MIT | Copyright (c) 2022-2025 The RustCrypto Project Developers; Copyright (c) 2022 Artyom Pavlov |
 | [itoa](https://crates.io/crates/itoa) | 1.0.19 | MIT | The itoa authors |
 | [memchr](https://crates.io/crates/memchr) | 2.8.4 | MIT | Copyright (c) 2015 Andrew Gallant |
+| [poly1305](https://crates.io/crates/poly1305) | 0.9.1 | MIT | Copyright (c) 2015-2026 The RustCrypto Project Developers |
 | [serde_core](https://crates.io/crates/serde_core) | 1.0.230 | MIT | The serde_core authors |
 | [serde_json](https://crates.io/crates/serde_json) | 1.0.157 | MIT | The serde_json authors |
-| [sha2](https://crates.io/crates/sha2) | 0.10.9 | MIT | Copyright (c) 2006-2009 Graydon Hoare; Copyright (c) 2009-2013 Mozilla Foundation; Copyright (c) 2016 Artyom Pavlov |
+| [sha2](https://crates.io/crates/sha2) | 0.11.3 | MIT | Copyright (c) 2016-2026 The RustCrypto Project Developers; Copyright (c) 2016 Artyom Pavlov; Copyright (c) 2009-2013 Mozilla Foundation; Copyright (c) 2006-2009 Graydon Hoare |
+| [snow](https://crates.io/crates/snow) | 0.10.3 | MIT | Copyright (c) 2021 Jake McGinty |
 | [subtle](https://crates.io/crates/subtle) | 2.6.1 | BSD-3-Clause | Copyright (c) 2016-2017 Isis Agora Lovecruft, Henry de Valence. All rights reserved.; Copyright (c) 2016-2024 Isis Agora Lovecruft. All rights reserved. |
 | [typenum](https://crates.io/crates/typenum) | 1.20.1 | MIT | Copyright (c) 2014 Paho Lurie-Gregg |
+| [universal-hash](https://crates.io/crates/universal-hash) | 0.6.1 | MIT | Copyright (c) 2019-2025 RustCrypto Developers |
 | [windows](https://crates.io/crates/windows) | 0.58.0 | MIT | Copyright (c) Microsoft Corporation. |
 | [windows-core](https://crates.io/crates/windows-core) | 0.58.0 | MIT | Copyright (c) Microsoft Corporation. |
 | [windows-result](https://crates.io/crates/windows-result) | 0.2.0 | MIT | Copyright (c) Microsoft Corporation. |
@@ -47,6 +59,7 @@ target also links parts of the mingw-w64 runtime (public domain and permissive l
 | [libnotifications](https://github.com/wiiu-env/libnotifications) | LGPL-3.0 | Maschell and contributors |
 | [libmappedmemory](https://github.com/wiiu-env/libmappedmemory) | LGPL-3.0 | Maschell and contributors |
 | [wut](https://github.com/devkitPro/wut) | Zlib | devkitPro and contributors |
+| [Monocypher](https://monocypher.org) 4.0.3 | BSD-2-Clause (or CC0-1.0) | Loup Vaillant, Michael Savage and Fabio Scotoni |
 | [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) | IJG and BSD-3-Clause | See the notice below |
 
 This software is based in part on the work of the Independent JPEG Group.
@@ -105,11 +118,17 @@ the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-## BSD-3-Clause (subtle)
+## BSD-3-Clause (subtle and curve25519-dalek)
 
 ```
+subtle:
 Copyright (c) 2016-2017 Isis Agora Lovecruft, Henry de Valence. All rights reserved.
 Copyright (c) 2016-2024 Isis Agora Lovecruft. All rights reserved.
+
+curve25519-dalek:
+Copyright (c) 2016-2021 isis agora lovecruft. All rights reserved.
+Copyright (c) 2016-2021 Henry de Valence. All rights reserved.
+Copyright (c) 2025-2026 The Beneficial AI Foundation. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -137,6 +156,39 @@ PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
 LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
 NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+## BSD-2-Clause (Monocypher)
+
+```
+Copyright (c) 2017-2023, Loup Vaillant
+Copyright (c) 2017-2019, Michael Savage
+Copyright (c) 2017-2023, Fabio Scotoni
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the
+   distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 ## libjpeg-turbo (LICENSE.md)

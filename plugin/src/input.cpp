@@ -21,6 +21,29 @@ namespace {
     volatile uint32_t sReads    = 0;
     volatile int sBattery       = -1;
 
+    constexpr uint32_t CONFIRM      = VPAD_BUTTON_L | VPAD_BUTTON_R | VPAD_BUTTON_PLUS;
+    volatile uint32_t sQuestion     = 0;
+    volatile uint32_t sConfirms     = 0;
+    uint32_t sConfirmsSeen          = 0;
+
+    void watchConfirm(uint32_t held) {
+        static OSTime since      = 0;
+        static uint32_t question = 0;
+        static bool used         = false;
+        if ((held & CONFIRM) != CONFIRM) {
+            since    = 0;
+            question = sQuestion;
+            used     = false;
+            return;
+        }
+        if (used || question != sQuestion) return;
+        OSTime now = OSGetSystemTime();
+        if (!since) since = now;
+        if (now - since < (OSTime) OSMillisecondsToTicks(1500)) return;
+        used      = true;
+        sConfirms = sConfirms + 1;
+    }
+
     void publish(const Injected &in) {
         sVersion = sVersion + 1;
         OSMemoryBarrier();
@@ -104,12 +127,27 @@ bool inputActive() {
 uint32_t inputReads() { return sReads; }
 int gamepadBattery() { return sBattery; }
 
+void inputAsk() {
+    sQuestion     = sQuestion + 1;
+    sConfirmsSeen = sConfirms;
+}
+
+bool inputConfirmed() {
+    uint32_t n    = sConfirms;
+    bool answered = n != sConfirmsSeen;
+    sConfirmsSeen = n;
+    return answered;
+}
+
 DECL_FUNCTION(int32_t, VPADRead, VPADChan chan, VPADStatus *buffers, uint32_t count, VPADReadError *outError) {
     VPADReadError error = VPAD_READ_UNINITIALIZED;
     int32_t result      = real_VPADRead(chan, buffers, count, &error);
 
     if (chan == VPAD_CHAN_0 && buffers && count > 0) {
-        if (error == VPAD_READ_SUCCESS) sBattery = buffers[0].battery;
+        if (error == VPAD_READ_SUCCESS) {
+            sBattery = buffers[0].battery;
+            watchConfirm(buffers[0].hold); // before adding anything from the PC
+        }
 
         Injected in;
         bool active      = snapshot(in) && in.until > OSGetTime();

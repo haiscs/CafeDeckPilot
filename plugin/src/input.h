@@ -13,3 +13,8 @@ bool inputActive();
 // How many times the game has read the GamePad: tells whether the command could arrive
 uint32_t inputReads();
 int gamepadBattery();
+// L, R and + held for a second and a half on the GamePad itself: the way to say yes on the console. Buttons sent by the
+// PC do not count, so nobody can answer from far away. True once for each time it happened since the last call
+bool inputConfirmed();
+// Only what happens from now on is an answer, not something that was already being held
+void inputAsk();

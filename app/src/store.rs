@@ -1,7 +1,38 @@
 //! Program files: settings, log, and the activity shared between the terminal and the window.
+use crate::bridge::{hex, unhex};
 use serde_json::{json, Value};
-use std::{fs, io::Write, path::PathBuf, sync::{Mutex, OnceLock}, time::{Instant, SystemTime, UNIX_EPOCH}};
+use std::{fs, io::Write, path::PathBuf, sync::OnceLock, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
+use windows::core::{w, PCWSTR};
+use windows::Win32::Foundation::{CloseHandle, LocalFree, HANDLE, HLOCAL, WAIT_ABANDONED, WAIT_OBJECT_0};
+use windows::Win32::Security::Cryptography::{CryptProtectData, CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB};
 use windows::Win32::System::SystemInformation::GetLocalTime;
+use windows::Win32::System::Threading::{CreateMutexW, ReleaseMutex, WaitForSingleObject};
+
+/// The window and the terminal are different programs for Windows: they take turns with a lock that both can see
+pub struct Lock(HANDLE);
+
+impl Lock {
+    pub fn take(name: PCWSTR, wait: Duration) -> Option<Lock> {
+        unsafe {
+            let h = CreateMutexW(None, false, name).ok()?;
+            let r = WaitForSingleObject(h, wait.as_millis() as u32);
+            if r == WAIT_OBJECT_0 || r == WAIT_ABANDONED {
+                return Some(Lock(h));
+            }
+            let _ = CloseHandle(h);
+            None
+        }
+    }
+}
+
+impl Drop for Lock {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = ReleaseMutex(self.0);
+            let _ = CloseHandle(self.0);
+        }
+    }
+}
 
 pub fn config_path() -> &'static PathBuf {
     static P: OnceLock<PathBuf> = OnceLock::new();
@@ -28,25 +59,70 @@ pub fn load() -> Result<Value, String> {
     }
 }
 
-pub fn save(v: &Value) -> Result<(), String> {
+fn save(v: &Value) -> Result<(), String> {
     let tmp = config_path().with_extension("json.tmp");
     fs::write(&tmp, serde_json::to_string_pretty(v).unwrap())
         .and_then(|_| fs::rename(&tmp, config_path()))
         .map_err(|e| format!("could not save config.json: {e}"))
 }
 
-/// Changes one setting and keeps the rest. Null removes it.
-pub fn set(key: &str, value: Value) -> Result<Value, String> {
-    static ONE: Mutex<()> = Mutex::new(());
-    let _guard = ONE.lock();
+/// Changes the settings that are in the file right now, and keeps the rest
+fn change(edit: impl FnOnce(&mut Value)) -> Result<Value, String> {
+    let _lock = Lock::take(w!("Local\\CafeDeckPilot-settings"), Duration::from_secs(5));
     let mut c = load()?;
-    if value.is_null() {
-        c.as_object_mut().map(|o| o.remove(key));
-    } else {
-        c[key] = value;
-    }
+    edit(&mut c);
     save(&c)?;
     Ok(c)
+}
+
+/// Changes one setting. Null removes it.
+pub fn set(key: &str, value: Value) -> Result<Value, String> {
+    change(|c| {
+        if value.is_null() {
+            c.as_object_mut().map(|o| o.remove(key));
+        } else {
+            c[key] = value;
+        }
+    })
+}
+
+/// Encrypts for the current Windows user, or the other way around (DPAPI): a copy of the file is useless elsewhere
+fn protect(data: &[u8], undo: bool) -> Option<Vec<u8>> {
+    let from = CRYPT_INTEGER_BLOB { cbData: data.len() as u32, pbData: data.as_ptr() as *mut u8 };
+    let mut to = CRYPT_INTEGER_BLOB::default();
+    unsafe {
+        if undo {
+            CryptUnprotectData(&from, None, None, None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut to).ok()?;
+        } else {
+            CryptProtectData(&from, PCWSTR::null(), None, None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut to).ok()?;
+        }
+        let out = std::slice::from_raw_parts(to.pbData, to.cbData as usize).to_vec();
+        let _ = LocalFree(HLOCAL(to.pbData as *mut _));
+        Some(out)
+    }
+}
+
+pub fn key(c: &Value) -> Result<String, String> {
+    if let Some(p) = c["protected_key"].as_str() {
+        let k = unhex(p).and_then(|b| protect(&b, true)).and_then(|b| String::from_utf8(b).ok());
+        return k.ok_or("the key belongs to another Windows user or PC: run 'setup' again with the SD card".into());
+    }
+    let k = c["key"].as_str().ok_or("the key is missing: run 'setup' first")?;
+    // Up to version 1.1.1 it was written as it is
+    let _ = set_key(k, true);
+    Ok(k.into())
+}
+
+/// With "convert", only if the file still has that same key without protection
+pub fn set_key(key: &str, convert: bool) -> Result<(), String> {
+    let p = protect(key.as_bytes(), false).ok_or("Windows could not protect the key")?;
+    change(|c| {
+        if !convert || c["key"] == key {
+            c["protected_key"] = json!(hex(&p));
+            c.as_object_mut().map(|o| o.remove("key"));
+        }
+    })?;
+    Ok(())
 }
 
 /// (date, time)

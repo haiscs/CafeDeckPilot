@@ -6,7 +6,7 @@ use std::{fs, io::Read, net::{Ipv4Addr, SocketAddr, TcpStream, UdpSocket}, path:
 pub const HELP: &str = "CafeDeckPilot: see and control your Wii U over the local network.
 
   (no arguments)                   open the window
-  setup D:                         create the key and copy it to the SD card
+  setup D: [--new-key]             copy the key to the SD card; if there is none yet, create it
   find                             find the console on the network and save its address
   status | titles | menu | reboot | shutdown
   launch <id> [--wait 75]          open an app and check that it opened (0: do not check)
@@ -14,7 +14,7 @@ pub const HELP: &str = "CafeDeckPilot: see and control your Wii U over the local
   stick l|r <x> <y> [--ms 300]     axes from -100 to 100
   touch <x> <y> [--ms 100]         GamePad screen in 1280x720
   shot [tv|gamepad] [-o file.jpg]
-  update <plugin.wps>
+  update [plugin.wps]              update the plugin (without a file, the one next to the program)
   log [--sd D:] [-n 60]            console log, over the network or from the SD card
   note <text>                      show a message in the window
   ls [/mlc/usr/title]              list a folder (slc, mlc, usb, slccmpt, disc, sd)
@@ -48,9 +48,9 @@ pub fn tracked(who: &str, args: &[String]) -> Result<String, String> {
 
 pub fn connect(wait: Duration) -> Result<Bridge, String> {
     let c = store::load()?;
-    let key = c["key"].as_str().ok_or("the key is missing: run 'setup' first")?;
+    let key = store::key(&c)?;
     let host = c["host"].as_str().ok_or("the console address is not known yet: search for it")?;
-    Bridge::open(host, c["port"].as_u64().unwrap_or(PORT as u64) as u16, key, wait)
+    Bridge::open(host, c["port"].as_u64().unwrap_or(PORT as u64) as u16, &key, wait)
 }
 
 pub fn call_json(b: &mut Bridge, cmd: &str, timeout: u64) -> Result<Value, String> {
@@ -237,8 +237,11 @@ fn execute(args: &[String]) -> Result<Out, String> {
             return get(&a[0]);
         }
         "setup" => {
-            need(1)?;
-            return setup(&a[0]);
+            let new = a.iter().position(|x| x == "--new-key").map(|i| a.remove(i)).is_some();
+            if a.len() != 1 {
+                return Err("invalid parameters for 'setup'".into());
+            }
+            return setup(&a[0], new);
         }
         "log" => {
             let data = match sd {
@@ -279,10 +282,7 @@ fn execute(args: &[String]) -> Result<Out, String> {
             return Ok(Out { text: full.clone(), file: Some(full) });
         }
         "update" => {
-            need(1)?;
-            let data = fs::read(&a[0]).map_err(|e| format!("could not read {}: {e}", a[0]))?;
-            connect(wait)?.call(&format!("update {} {}", data.len(), sha256(&data)), &data, 90)?;
-            return text("Plugin updated. It will be used after a restart (reboot).");
+            return update(&a);
         }
         "status" | "menu" | "reboot" | "shutdown" => {
             need(0)?;
@@ -359,24 +359,50 @@ fn name(status: &Value) -> String {
     status["title"].as_str().unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn setup(drive: &str) -> Result<Out, String> {
+fn update(a: &[String]) -> Result<Out, String> {
+    let file = match a {
+        [] => {
+            let f = std::env::current_exe().map_err(|e| e.to_string())?.with_file_name("CafeDeckPilot.wps");
+            if !f.exists() {
+                return Err("CafeDeckPilot.wps is not next to this program: it comes in the same download".into());
+            }
+            f
+        }
+        [f] => f.into(),
+        _ => return Err("invalid parameters for 'update'".into()),
+    };
+    let data = fs::read(&file).map_err(|e| format!("could not read {}: {e}", file.display()))?;
+    let mut b = connect(Duration::from_secs(60))?;
+    // If the console only lets the PC watch, there will be no question
+    if !b.old() && call_json(&mut b, "status quiet", 15)?["view_reason"] != "setting" {
+        eprintln!("Accept it on the console: hold L, R and + on the GamePad. You have one minute.");
+    }
+    b.call(&format!("update {} {}", data.len(), sha256(&data)), &data, 150)?;
+    text("Plugin updated. It will be used after a restart (reboot).")
+}
+
+fn setup(drive: &str, new: bool) -> Result<Out, String> {
     let base = format!("{}/wiiu", drive.trim_end_matches(['\\', '/']));
     if !Path::new(&base).join("environments/aroma/plugins").is_dir() {
         return Err(format!("{drive} does not look like the SD card of a Wii U with Aroma"));
     }
-    let mut c = store::load()?;
-    if c["key"].as_str().is_none() {
-        c["key"] = json!(random_hex(32)?);
-    }
     let dir = Path::new(&base).join("CafeDeckPilot");
-    fs::create_dir_all(&dir).and_then(|_| fs::write(dir.join("key.txt"), format!("{}\n", c["key"].as_str().unwrap()))).map_err(|e| format!("could not write to the SD card: {e}"))?;
-    store::save(&c)?;
-    text("Key saved on the SD card and on the PC.")
+    let own = store::key(&store::load()?).ok();
+    // The card decides: the other PCs that use it must still be able to connect
+    let card = fs::read_to_string(dir.join("key.txt")).ok().map(|s| s.trim().to_string()).filter(|s| s.len() == 64 && s.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f')));
+    let taken = !new && card.is_some() && card != own;
+    let key = match card.or(own) {
+        Some(k) if !new => k,
+        _ => hex(&random()?),
+    };
+    fs::create_dir_all(&dir).and_then(|_| fs::write(dir.join("key.txt"), format!("{key}\n"))).map_err(|e| format!("could not write to the SD card: {e}"))?;
+    store::set_key(&key, false)?;
+    text(if taken { "This PC now uses the key that was on the SD card. To create a new one, add --new-key." } else { "Key saved on the SD card and on the PC." })
 }
 
 fn find() -> Result<Out, String> {
-    let mut c = store::load()?;
-    let key = c["key"].as_str().ok_or("the key is missing: run 'setup' first")?.to_string();
+    let c = store::load()?;
+    let key = store::key(&c)?;
     // UDP: it only picks the network interface, nothing is sent
     let ip = UdpSocket::bind("0.0.0.0:0").and_then(|s| s.connect("192.0.2.1:9").and_then(|_| s.local_addr())).map_err(|_| "this PC has no network")?.ip();
     let std::net::IpAddr::V4(ip) = ip else { return Err("this PC does not use IPv4".into()) };
@@ -392,7 +418,7 @@ fn find() -> Result<Out, String> {
             s.set_read_timeout(Some(Duration::from_secs(3))).ok()?;
             let mut b = [0u8; 5];
             s.read_exact(&mut b).ok()?;
-            (&b == b"WUB1 ").then(|| host.to_string())
+            matches!(&b, b"WUB1 " | b"WUB2 ").then(|| host.to_string())
         });
         t
     }).collect();
@@ -402,8 +428,7 @@ fn find() -> Result<Out, String> {
         std::thread::sleep(Duration::from_millis(300));
         let info = Bridge::open(&host, port, &key, Duration::from_secs(20)).and_then(|mut b| call_json(&mut b, "status", 10));
         if let Ok(info) = info {
-            c["host"] = json!(host);
-            store::save(&c)?;
+            store::set("host", json!(host))?;
             return text(format!("Console found at {host}\n{info}"));
         }
     }

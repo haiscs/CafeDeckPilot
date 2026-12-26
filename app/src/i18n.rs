@@ -157,14 +157,17 @@ mod tests {
         }
         assert!(seen > 90, "{seen}");
         // Errors sent by the console
-        for src in [include_str!("../../plugin/src/backend.cpp"), include_str!("../../plugin/src/capture.cpp"), include_str!("../../plugin/src/files.cpp")] {
-            for call in ["fail(\"", "error(\""] {
+        for src in [include_str!("../../plugin/src/backend.cpp"), include_str!("../../plugin/src/capture.cpp"), include_str!("../../plugin/src/files.cpp"), include_str!("../../plugin/src/session.cpp"), include_str!("../../plugin/src/guard.h")] {
+            for call in ["fail(\"", "error(\"", "return \""] {
                 for (i, _) in src.match_indices(call) {
                     let s = &src[i + call.len()..];
                     let s = &s[..s.find('"').unwrap()];
-                    assert!(all.contains(s) || all.contains(&format!("{s}: {{0}}")), "not translated: {s}");
+                    assert!(!s.contains(' ') || all.contains(s) || all.contains(&format!("{s}: {{0}}")), "not translated: {s}");
                 }
             }
+        }
+        for s in [crate::bridge::BUSY, crate::bridge::OLD] {
+            assert!(all.contains(s), "not translated: {s}");
         }
     }
 

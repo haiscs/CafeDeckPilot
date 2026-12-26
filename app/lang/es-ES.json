@@ -9,5 +9,12 @@
   "could not write on the PC: {0}": "no se pudo escribir en el PC: {0}",
   "this PC has no network": "este PC no tiene red",
   "this PC does not use IPv4": "este PC no usa IPv4",
-  "this PC is not on a private local network": "este PC no está en una red local privada"
+  "this PC is not on a private local network": "este PC no está en una red local privada",
+  "Control is paused because nobody used it for a while. Hold L, R and + on the GamePad to allow it.": "El control está en pausa porque nadie lo usó durante un rato. Mantén pulsados L, R y + en el GamePad para permitirlo.",
+  "The console only lets you watch. To change it, open the Aroma plugin menu on the console: CafeDeckPilot, PC access.": "La consola solo te deja mirar. Para cambiarlo, abre en la consola el menú de plugins de Aroma: CafeDeckPilot, Acceso desde el PC.",
+  "This app could erase the console: from the PC you can only watch.": "Esta app podría borrar la consola: desde el PC solo puedes mirar.",
+  "Accept it on the console: hold L, R and + on the GamePad. You have one minute.": "Acéptalo en la consola: mantén pulsados L, R y + en el GamePad. Tienes un minuto.",
+  "the console only lets the PC watch: change it in the Aroma plugin menu": "la consola solo deja mirar desde el PC: cámbialo en el menú de plugins de Aroma",
+  "control is paused: hold L, R and + on the GamePad to allow it": "el control está en pausa: mantén pulsados L, R y + en el GamePad para permitirlo",
+  "the key belongs to another Windows user or PC: run 'setup' again with the SD card": "la clave es de otro usuario de Windows o de otro PC: ejecuta 'setup' otra vez con la tarjeta SD"
 }
