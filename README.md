@@ -56,7 +56,8 @@ you can watch in the window what they are doing.
 
 **[Download the latest version](https://github.com/haiscs/CafeDeckPilot/releases/latest)**: get
 `CafeDeckPilot-1.0.0.zip` and unzip it. Inside are the plugin (`CafeDeckPilot.wps`) and the program
-for the PC (`CafeDeckPilot.exe`). There is no installer and it doesn't need administrator rights.
+for the PC (`CafeDeckPilot.exe`). There is no installer, it doesn't need administrator rights, and
+there is nothing else to download: no Rust, no Python, no Visual C++ Redistributable.
 
 ### 2. Copy the plugin
 
@@ -246,19 +247,24 @@ European and Japanese consoles. If you try any of these, please open an issue an
 
 ## Building from source
 
+> [!NOTE]
+> **You don't need any of this to use CafeDeckPilot.** The [download](https://github.com/haiscs/CafeDeckPilot/releases/latest)
+> is ready to use and only needs Windows. This section is for people who want to change the code and
+> build it themselves.
+
 ```powershell
 git clone https://github.com/haiscs/CafeDeckPilot.git
 cd CafeDeckPilot
 ```
 
-**The `.exe`** needs [Rust](https://rustup.rs) and [Python 3](https://www.python.org) (for the icon and
-the version details). Visual Studio isn't needed.
+**To build the `.exe`** you need [Rust](https://rustup.rs) and [Python 3](https://www.python.org), which adds
+the icon and the version details. The finished `.exe` doesn't use either of them. Visual Studio isn't needed.
 
 ```powershell
 .\app\build.ps1
 ```
 
-**The plugin** needs [devkitPro](https://devkitpro.org/wiki/Getting_Started) with these packages:
+**To build the plugin** you need [devkitPro](https://devkitpro.org/wiki/Getting_Started) with these packages:
 
 ```bash
 pacman -S wiiu-dev ppc-libjpeg-turbo
