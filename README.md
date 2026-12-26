@@ -188,7 +188,8 @@ Any agent that can run commands and look at an image can use the console: captur
 capture again. The window shows each step with the name of who asked for it, and `note` lets the agent
 explain what it is doing.
 
-Every command is in the [user guide](docs/USER_GUIDE.md#command-line).
+To start quickly, copy the [recommended instructions for AI](docs/AI_INSTRUCTIONS.md). Every command is in
+the [user guide](docs/USER_GUIDE.md#command-line).
 
 ---
 
@@ -237,6 +238,7 @@ European and Japanese consoles. If you try any of these, please open an issue an
 ## Documentation
 
 - **[User guide](docs/USER_GUIDE.md)**: every command, settings, logs, updating, uninstalling and problems.
+- **[Recommended instructions for AI](docs/AI_INSTRUCTIONS.md)**: which AI to use, and the text to give it.
 - **[Architecture](docs/ARCHITECTURE.md)**: how it's built, and the protocol.
 - **[Testing](docs/TESTING.md)**: the simulator and what the tests cover.
 - **[Translating](docs/TRANSLATING.md)**: how to fix or add a language.

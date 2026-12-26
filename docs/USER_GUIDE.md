@@ -41,6 +41,8 @@ GamePad captures are 854×480: multiply their coordinates by 1.5 to use them wit
 
 ### For AI agents and scripts
 
+There is a text ready to copy in [Recommended instructions for AI](AI_INSTRUCTIONS.md).
+
 - Set the environment variable `CAFEDECKPILOT_WHO` to show your own name in the activity. Claude Code is
   recognized automatically.
 - Use `note` before each task, so the person watching knows what you are doing.
