@@ -2,6 +2,11 @@
 
 All notable changes to CafeDeckPilot. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.1.1] - 2026-12-26
+
+- **Apps** tab: click the title of a group to close or open it. Closed groups are remembered.
+- The plugin hasn't changed: it is still 1.0.0.
+
 ## [1.1.0] - 2026-12-26
 
 - **Apps** tab: *Sort by* (name or type) and *Group by* (none or type). The types are open now, USB drive, game

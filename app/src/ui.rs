@@ -57,6 +57,8 @@ enum Act {
     Menu(usize),
     /// Picks an option of that list: by type or not
     Pick(usize, bool),
+    /// Closes or opens a group of apps, by its type
+    Fold(usize),
     Scroll,
 }
 
@@ -64,6 +66,9 @@ const SORT: usize = 0;
 const GROUP: usize = 1;
 /// Where each choice is saved in config.json
 const VIEW_KEYS: [&str; 2] = ["apps_sort", "apps_group"];
+/// Names of the types in config.json, for the groups left closed. Same order as app_type.
+const FOLD_KEY: &str = "apps_closed";
+const TYPES: [&str; 5] = ["open", "usb", "disc", "console", "other"];
 
 const LOG_TAB: usize = 3;
 const LANG_TAB: usize = 4;
@@ -111,6 +116,8 @@ struct App {
     picked: Option<usize>,
     /// Sort and group the apps by type
     by_type: [bool; 2],
+    /// Groups of apps that are closed
+    folded: [bool; 5],
     menu: Option<usize>,
     menu_area: R,
 }
@@ -124,6 +131,16 @@ fn app_type(on: &str, open: bool) -> usize {
         "mlc" => 3,
         _ => 4,
     }
+}
+
+fn read_folded(v: &Value) -> [bool; 5] {
+    TYPES.map(|t| v.as_array().is_some_and(|a| a.iter().any(|x| x == t)))
+}
+
+/// Null when every group is open, so nothing is left in the settings
+fn save_folded(f: &[bool; 5]) -> Value {
+    let v: Vec<Value> = TYPES.iter().zip(f).filter(|x| *x.1).map(|x| (*x.0).into()).collect();
+    if v.is_empty() { Value::Null } else { v.into() }
 }
 
 /// Order of the apps, with their type. The list already comes sorted by name, and that order is kept inside each type.
@@ -746,9 +763,19 @@ impl App {
                     _ => x.on.as_str(),
                 };
                 let n = order.iter().filter(|o| o.1 == kind).count();
-                self.g.text(&format!("{name} ({n})"), F::Small, r(a.x + 10.0, y + 4.0, a.w - 20.0, 22.0), t.accent, 0);
-                self.g.fill(r(a.x + 10.0, y + 27.0, a.w - 20.0, 1.0), 0.0, t.line);
+                let head = r(a.x, y + 1.0, a.w, 28.0);
+                let act = Act::Fold(kind);
+                if self.hover(head.cut(&self.list)) {
+                    self.g.fill(head, 6.0, t.raised);
+                }
+                self.g.text(if self.folded[kind] { "\u{E76C}" } else { "\u{E70D}" }, F::IconSmall, r(a.x + 10.0, head.y, 16.0, head.h), t.dim, 0);
+                self.g.text(&format!("{name} ({n})"), F::Small, r(a.x + 32.0, head.y, a.w - 42.0, head.h), t.accent, 0);
+                self.focus_ring(head.inset(2.0), 5.0, &act);
+                self.hit(head, act);
                 y += 32.0;
+            }
+            if group && self.folded[kind] {
+                continue;
             }
             let row = r(a.x, y, a.w, 48.0);
             y += 50.0;
@@ -951,6 +978,10 @@ impl App {
         }
         match act {
             Act::Menu(i) => self.menu = if self.menu == Some(i) { None } else { Some(i) },
+            Act::Fold(kind) => {
+                self.folded[kind] = !self.folded[kind];
+                let _ = store::set(FOLD_KEY, save_folded(&self.folded));
+            }
             Act::Pick(i, by_type) => {
                 self.by_type[i] = by_type;
                 self.scroll[1] = 0.0;
@@ -1247,7 +1278,7 @@ pub fn run() {
         let mut app = Box::new(App {
             hwnd, g: Gfx::new().unwrap_or_else(|e| fatal(e)), t: theme(), state: state.clone(), tx, scale: 1.0, hits: vec![], mouse: (-1.0, -1.0), down: None, focus: None,
             confirm: None, tab: 0, scroll: [0.0; 5], scroll_max: 0.0, list: R::default(), image: R::default(), drag: None, events: vec![], tail: 0, ticks: 0, lang: i18n::current(), picked: config["language"].as_str().and_then(i18n::index),
-            by_type: VIEW_KEYS.map(|k| config[k] == "type"), menu: None, menu_area: R::default(),
+            by_type: VIEW_KEYS.map(|k| config[k] == "type"), folded: read_folded(&config[FOLD_KEY]), menu: None, menu_area: R::default(),
         });
         app.read_activity();
         app.style();
@@ -1277,5 +1308,16 @@ mod tests {
         let order = |by_type| app_order(types(), by_type).iter().map(|x| x.0).collect::<Vec<_>>();
         assert_eq!(order(false), [0, 1, 2, 3, 4, 5]);
         assert_eq!(order(true), [2, 1, 3, 0, 4, 5]);
+    }
+
+    #[test]
+    fn closed_groups_are_remembered() {
+        let f = [false, true, false, true, false];
+        assert_eq!(save_folded(&f), serde_json::json!(["usb", "console"]));
+        assert_eq!(read_folded(&save_folded(&f)), f);
+        assert_eq!(save_folded(&[false; 5]), Value::Null);
+        // Missing or damaged settings: everything open
+        assert_eq!(read_folded(&Value::Null), [false; 5]);
+        assert_eq!(read_folded(&serde_json::json!([1, "x"])), [false; 5]);
     }
 }
