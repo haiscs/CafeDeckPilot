@@ -53,8 +53,17 @@ enum Act {
     Dir(String),
     /// None: same as the console
     Lang(Option<usize>),
+    /// Opens or closes a list of options of the Apps tab: SORT or GROUP
+    Menu(usize),
+    /// Picks an option of that list: by type or not
+    Pick(usize, bool),
     Scroll,
 }
+
+const SORT: usize = 0;
+const GROUP: usize = 1;
+/// Where each choice is saved in config.json
+const VIEW_KEYS: [&str; 2] = ["apps_sort", "apps_group"];
 
 const LOG_TAB: usize = 3;
 const LANG_TAB: usize = 4;
@@ -100,6 +109,30 @@ struct App {
     lang: usize,
     /// Language picked by the user, if any
     picked: Option<usize>,
+    /// Sort and group the apps by type
+    by_type: [bool; 2],
+    menu: Option<usize>,
+    menu_area: R,
+}
+
+/// Types of the Apps tab, in the order they are shown: open now, USB drive, disc, console storage
+fn app_type(on: &str, open: bool) -> usize {
+    match on {
+        _ if open => 0,
+        "usb" => 1,
+        "odd" => 2,
+        "mlc" => 3,
+        _ => 4,
+    }
+}
+
+/// Order of the apps, with their type. The list already comes sorted by name, and that order is kept inside each type.
+fn app_order(types: impl Iterator<Item = usize>, by_type: bool) -> Vec<(usize, usize)> {
+    let mut v: Vec<(usize, usize)> = types.enumerate().collect();
+    if by_type {
+        v.sort_by_key(|x| x.1);
+    }
+    v
 }
 
 fn cmd(s: &str) -> Vec<String> {
@@ -297,7 +330,8 @@ impl App {
 
     // ---- Pieces ----
     fn hover(&self, a: R) -> bool {
-        self.drag.is_none() && a.has(self.mouse.0, self.mouse.1)
+        // What is under an open list of options does not react
+        self.drag.is_none() && a.has(self.mouse.0, self.mouse.1) && !(self.menu.is_some() && self.menu_area.has(self.mouse.0, self.mouse.1))
     }
 
     fn hit(&mut self, area: R, act: Act) {
@@ -527,6 +561,11 @@ impl App {
         if self.tab == 0 {
             top += self.now_card(s, r(a.x + 10.0, top, a.w - 20.0, 0.0)) + 6.0;
         }
+        let options = r(a.x + 10.0, top, a.w - 20.0, 30.0);
+        if self.tab == 1 {
+            self.options_bar(options);
+            top += 36.0;
+        }
         if self.tab == 2 {
             top += self.path_bar(s, r(a.x + 10.0, top, a.w - 20.0, 32.0)) + 6.0;
         }
@@ -559,6 +598,52 @@ impl App {
             let hot = self.drag.is_some() || self.hover(r(l.right() - 12.0, l.y, 12.0, l.h));
             self.g.fill(bar, 2.5, if hot { t.dim } else { t.hover });
             self.hits.push(Hit { area: r(l.right() - 12.0, l.y, 12.0, l.h), act: Act::Scroll });
+        }
+        if self.tab == 1 {
+            self.options_menu();
+        }
+    }
+
+    /// "Sort by" and "Group by"
+    fn options_bar(&mut self, a: R) {
+        let t = self.t;
+        let w = (a.w - 6.0) / 2.0;
+        for (i, label) in [(SORT, tr("Sort by")), (GROUP, tr("Group by"))] {
+            let b = r(a.x + i as f32 * (w + 6.0), a.y, w, a.h);
+            let act = Act::Menu(i);
+            let open = self.menu == Some(i);
+            let c = if self.by_type[i] { t.accent } else { t.text };
+            self.g.fill(b, 7.0, if open || self.hover(b) { t.hover } else { t.raised });
+            self.g.text(label, F::Small, r(b.x + 10.0, b.y, b.w - 34.0, b.h), c, 0);
+            self.g.text(if open { "\u{E70E}" } else { "\u{E70D}" }, F::IconSmall, r(b.right() - 24.0, b.y, 16.0, b.h), t.dim, 0);
+            self.focus_ring(b, 7.0, &act);
+            self.hit(b, act);
+            if open {
+                self.menu_area = r(b.x, b.bottom() + 4.0, b.w, 76.0);
+            }
+        }
+    }
+
+    /// The open list of options, over the apps
+    fn options_menu(&mut self) {
+        let Some(i) = self.menu else { return };
+        let t = self.t;
+        let m = self.menu_area;
+        self.g.fill(m, 8.0, t.raised);
+        self.g.frame(m.inset(0.5), 8.0, 1.0, t.dim);
+        let first = if i == SORT { tr("Name") } else { tr("(None)") };
+        for (n, (label, by_type)) in [(first, false), (tr("Type"), true)].into_iter().enumerate() {
+            let row = r(m.x + 4.0, m.y + 4.0 + n as f32 * 34.0, m.w - 8.0, 34.0);
+            let act = Act::Pick(i, by_type);
+            if row.has(self.mouse.0, self.mouse.1) {
+                self.g.fill(row, 6.0, t.hover);
+            }
+            self.g.text(label, F::Body, r(row.x + 10.0, row.y, row.w - 36.0, row.h), t.text, 0);
+            if self.by_type[i] == by_type {
+                self.g.text("\u{E73E}", F::IconSmall, r(row.right() - 24.0, row.y, 16.0, row.h), t.accent, 0);
+            }
+            self.focus_ring(row.inset(2.0), 5.0, &act);
+            self.hit(row, act);
         }
     }
 
@@ -645,15 +730,34 @@ impl App {
             return y + 12.0 + self.g.para(tr("The list will appear when the console connects."), F::Body, a.x + 8.0, y + 12.0, a.w - 16.0, Some(t.dim), true);
         }
         let current = s.status["title_id"].as_str().unwrap_or("").to_string();
-        for x in &s.titles {
+        let online = s.link == Link::Online;
+        let group = self.by_type[GROUP];
+        let order = app_order(s.titles.iter().map(|x| app_type(&x.on, online && x.id == current)), group || self.by_type[SORT]);
+        let mut last = None;
+        for &(i, kind) in &order {
+            let x = &s.titles[i];
+            if group && last != Some(kind) {
+                last = Some(kind);
+                let name = match kind {
+                    0 => tr("Open now"),
+                    1 => tr("USB drive"),
+                    2 => tr("Game disc"),
+                    3 => tr("Console storage"),
+                    _ => x.on.as_str(),
+                };
+                let n = order.iter().filter(|o| o.1 == kind).count();
+                self.g.text(&format!("{name} ({n})"), F::Small, r(a.x + 10.0, y + 4.0, a.w - 20.0, 22.0), t.accent, 0);
+                self.g.fill(r(a.x + 10.0, y + 27.0, a.w - 20.0, 1.0), 0.0, t.line);
+                y += 32.0;
+            }
             let row = r(a.x, y, a.w, 48.0);
             y += 50.0;
             if row.bottom() < self.list.y || row.y > self.list.bottom() {
                 continue;
             }
             let act = Act::Risky(vec!["launch".into(), x.id.clone()]);
-            let open = x.id == current && s.link == Link::Online;
-            let on = s.link == Link::Online && !protected(&x.id) && !open;
+            let open = x.id == current && online;
+            let on = online && !protected(&x.id) && !open;
             let ask = self.asking(&act);
             if ask || (on && self.hover(row.cut(&self.list))) {
                 self.g.fill(row, 7.0, if ask { t.hover } else { t.raised });
@@ -842,7 +946,19 @@ impl App {
         if !matches!(act, Act::Risky(_)) {
             self.confirm = None;
         }
+        if !matches!(act, Act::Menu(_)) {
+            self.menu = None;
+        }
         match act {
+            Act::Menu(i) => self.menu = if self.menu == Some(i) { None } else { Some(i) },
+            Act::Pick(i, by_type) => {
+                self.by_type[i] = by_type;
+                self.scroll[1] = 0.0;
+                if self.focus.is_some() {
+                    self.focus = Some(Act::Menu(i));
+                }
+                let _ = store::set(VIEW_KEYS[i], if by_type { "type".into() } else { Value::Null });
+            }
             Act::Screen(pad) => {
                 self.state.lock().unwrap().gamepad = pad;
                 let _ = self.tx.send(vec![]);
@@ -922,18 +1038,21 @@ impl App {
     }
 
     fn scroll_by(&mut self, d: f32) {
+        self.menu = None;
         self.scroll[self.tab] = (self.scroll[self.tab] + d).clamp(0.0, self.scroll_max);
         self.redraw();
     }
 
     fn key(&mut self, k: u16) -> bool {
         match VIRTUAL_KEY(k) {
-            VK_TAB => {
-                let v: Vec<Act> = self.hits.iter().filter(|h| h.act != Act::Scroll && h.act != Act::Image && h.area.h > 0.0).map(|h| h.act.clone()).collect();
+            // With a list of options open, Tab and the arrows only move through it
+            VK_TAB | VK_UP | VK_DOWN if k == VK_TAB.0 || self.menu.is_some() => {
+                let menu = self.menu.is_some();
+                let v: Vec<Act> = self.hits.iter().filter(|h| !menu || matches!(h.act, Act::Pick(..))).filter(|h| h.act != Act::Scroll && h.act != Act::Image && h.area.h > 0.0).map(|h| h.act.clone()).collect();
                 if v.is_empty() {
                     return true;
                 }
-                let back = unsafe { GetKeyState(VK_SHIFT.0 as i32) } < 0;
+                let back = k == VK_UP.0 || k == VK_TAB.0 && unsafe { GetKeyState(VK_SHIFT.0 as i32) } < 0;
                 let i = self.focus.as_ref().and_then(|f| v.iter().position(|a| a == f));
                 self.focus = Some(v[match (i, back) {
                     (None, false) => 0,
@@ -948,6 +1067,11 @@ impl App {
                 }
             }
             VK_ESCAPE => {
+                if let Some(i) = self.menu.take() {
+                    self.focus = self.focus.is_some().then_some(Act::Menu(i));
+                    self.redraw();
+                    return true;
+                }
                 self.focus = None;
                 self.confirm = None;
             }
@@ -1040,6 +1164,11 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
                 app.mouse = pos(app);
                 app.focus = None;
                 app.down = app.at(app.mouse.0, app.mouse.1);
+                // As in Windows, a click outside the list of options only closes it
+                if app.menu.is_some() && !matches!(app.down, Some(Act::Menu(_) | Act::Pick(..))) {
+                    app.menu = None;
+                    app.down = None;
+                }
                 if app.down == Some(Act::Scroll) {
                     app.drag = Some(app.mouse.1);
                 }
@@ -1118,6 +1247,7 @@ pub fn run() {
         let mut app = Box::new(App {
             hwnd, g: Gfx::new().unwrap_or_else(|e| fatal(e)), t: theme(), state: state.clone(), tx, scale: 1.0, hits: vec![], mouse: (-1.0, -1.0), down: None, focus: None,
             confirm: None, tab: 0, scroll: [0.0; 5], scroll_max: 0.0, list: R::default(), image: R::default(), drag: None, events: vec![], tail: 0, ticks: 0, lang: i18n::current(), picked: config["language"].as_str().and_then(i18n::index),
+            by_type: VIEW_KEYS.map(|k| config[k] == "type"), menu: None, menu_area: R::default(),
         });
         app.read_activity();
         app.style();
@@ -1133,5 +1263,19 @@ pub fn run() {
             let _ = TranslateMessage(&m);
             DispatchMessageW(&m);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn apps_are_ordered_by_type_and_keep_their_names_in_order() {
+        // Already sorted by name; the third one is open
+        let types = || ["mlc", "usb", "usb", "odd", "mlc", "?"].iter().enumerate().map(|(i, on)| app_type(on, i == 2));
+        let order = |by_type| app_order(types(), by_type).iter().map(|x| x.0).collect::<Vec<_>>();
+        assert_eq!(order(false), [0, 1, 2, 3, 4, 5]);
+        assert_eq!(order(true), [2, 1, 3, 0, 4, 5]);
     }
 }

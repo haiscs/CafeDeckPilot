@@ -80,6 +80,7 @@ system settings, NAND backup files on the SD card (`otp.bin`, `slc.bin`…) and 
 | `host` | Address of the console. `find` fills it in |
 | `port` | Optional. Only for testing: the plugin always uses 4810 |
 | `language` | Language picked with the globe button. Without it, the window follows the console |
+| `apps_sort`, `apps_group` | `type` if the *Apps* tab is sorted or grouped by type |
 | `console_language` | Last language seen on the console, used before connecting |
 
 Language codes: `en-US en-GB fr-CA fr-FR de it nl pt-BR pt-PT ru es-419 es-ES ja`.
@@ -105,6 +106,10 @@ On the SD card, `wiiu/CafeDeckPilot/`: `key.txt`, `log.txt` (512 KB at most, plu
 Logs never contain the key. They do contain names of your games and folders: look before sharing them.
 
 ## Updating
+
+**Program**: close the window and replace `CafeDeckPilot.exe`. Keep `config.json`: it has your key.
+
+**Plugin**, only when the [changelog](../CHANGELOG.md) says it changed:
 
 ```powershell
 .\CafeDeckPilot.exe update CafeDeckPilot.wps

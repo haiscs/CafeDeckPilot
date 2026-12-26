@@ -55,7 +55,7 @@ you can watch in the window what they are doing.
 ### 1. Download it
 
 **[Download the latest version](https://github.com/haiscs/CafeDeckPilot/releases/latest)**: get
-`CafeDeckPilot-1.0.0.zip` and unzip it. Inside are the plugin (`CafeDeckPilot.wps`) and the program
+`CafeDeckPilot-1.1.0.zip` and unzip it. Inside are the plugin (`CafeDeckPilot.wps`) and the program
 for the PC (`CafeDeckPilot.exe`). There is no installer, it doesn't need administrator rights, and
 there is nothing else to download: no Rust, no Python, no Visual C++ Redistributable.
 
@@ -102,7 +102,8 @@ That's it: the screen of your console shows up in the window.
   the folder button opens your captures.
 - **Buttons**: the ones on the GamePad, except HOME and the sticks.
 - **Activity**: what is happening now and everything done before, with errors explained.
-- **Apps**: what is installed. The first click asks, the second one opens it.
+- **Apps**: what is installed. The first click asks, the second one opens it. *Sort by* and *Group by* arrange
+  the list by type: open now, USB drive, game disc or console storage.
 - **Files**: the drives of the console. The first click on a file asks, the second one copies it to the PC.
 - **Log**: the log of the plugin, always in English.
 
@@ -115,7 +116,7 @@ That's it: the screen of your console shows up in the window.
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/apps.png" width="760" alt="Apps tab with the installed games and where each one is">
+  <img src="docs/screenshots/apps.png" width="760" alt="Apps tab with the installed games grouped by type">
 </p>
 
 Every picture on this page was taken with a real console. The only edit is the blurred network address.

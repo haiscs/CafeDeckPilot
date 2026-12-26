@@ -1,6 +1,6 @@
 [package]
 name = "cafedeckpilot"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 authors = ["Hailey_SS (https://github.com/haiscs)"]
 description = "See and control your Wii U from your PC over the local network"

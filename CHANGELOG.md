@@ -2,6 +2,12 @@
 
 All notable changes to CafeDeckPilot. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-26
+
+- **Apps** tab: *Sort by* (name or type) and *Group by* (none or type). The types are open now, USB drive, game
+  disc and console storage. The choice is remembered.
+- The plugin hasn't changed: it is still 1.0.0, and there is no need to update it on the console.
+
 ## [1.0.0] - 2026-12-26
 
 First public version.

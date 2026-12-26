@@ -214,6 +214,14 @@ mod tests {
                     long.push(format!("{}: {s} ({w})", l.code));
                 }
             }
+            // The two buttons of the Apps tab, and their options
+            for (t, f) in [("Sort by", crate::gfx::F::Small), ("Group by", crate::gfx::F::Small), ("Name", crate::gfx::F::Body), ("Type", crate::gfx::F::Body), ("(None)", crate::gfx::F::Body)] {
+                let s = tables()[i].get(t).map_or(t, |s| s.as_str());
+                let (w, max) = (g.width(s, f), if t.ends_with("by") { 96.0 } else { 86.0 });
+                if w > max {
+                    long.push(format!("{}: {s} ({w})", l.code));
+                }
+            }
         }
         apply(&Value::Null);
         assert!(long.is_empty(), "{long:#?}");
