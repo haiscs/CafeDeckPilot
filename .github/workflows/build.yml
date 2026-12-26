@@ -1,0 +1,51 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Language checks
+        working-directory: app
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+          cargo +stable-x86_64-pc-windows-gnu test
+
+      # The script also checks that the .exe has no local paths inside
+      - name: Build the .exe
+        run: ./app/build.ps1
+
+      # The simulator compiles the same protocol code as the plugin
+      - name: Protocol and command line tests
+        run: ./sim/build.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CafeDeckPilot-exe
+          path: CafeDeckPilot.exe
+          if-no-files-found: error
+
+  plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the plugin
+        run: |
+          docker build -t builder plugin
+          docker run --rm -v "$PWD/plugin:/project" builder make
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CafeDeckPilot-wps
+          path: plugin/CafeDeckPilot.wps
+          if-no-files-found: error

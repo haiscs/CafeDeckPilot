@@ -1,0 +1,33 @@
+[package]
+name = "cafedeckpilot"
+version = "1.0.0"
+edition = "2021"
+authors = ["Hailey_SS (https://github.com/haiscs)"]
+description = "See and control your Wii U from your PC over the local network"
+license = "GPL-3.0-only"
+
+[[bin]]
+name = "CafeDeckPilot"
+path = "src/main.rs"
+
+[dependencies]
+hmac = "0.12"
+sha2 = "0.10"
+serde_json = { version = "1", features = ["preserve_order"] }
+
+# 0.58 ships the import libraries for the GNU toolchain: neither Visual Studio nor binutils is needed
+[dependencies.windows]
+version = "0.58"
+features = [
+  "Foundation_Numerics", "Win32_Foundation", "Win32_Graphics_Direct2D", "Win32_Graphics_Direct2D_Common", "Win32_Graphics_DirectWrite",
+  "Win32_Graphics_Dwm", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Graphics_Imaging",
+  "Win32_Security", "Win32_Security_Cryptography", "Win32_System_Com", "Win32_System_Console", "Win32_System_LibraryLoader",
+  "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Controls", "Win32_UI_HiDpi",
+  "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+]
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true

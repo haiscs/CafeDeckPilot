@@ -1,0 +1,13 @@
+{
+  "Press {0}": "Pulsar {0}",
+  "Move the left stick to {0}, {1}": "Mover el stick izquierdo a {0}, {1}",
+  "Move the right stick to {0}, {1}": "Mover el stick derecho a {0}, {1}",
+  "Copy {0} to the PC": "Copiar {0} al PC",
+  "Press again to open": "Pulsa otra vez para abrir",
+  "Press again to copy it to the PC": "Pulsa otra vez para copiarlo al PC",
+  "Live": "En directo",
+  "could not write on the PC: {0}": "no se pudo escribir en el PC: {0}",
+  "this PC has no network": "este PC no tiene red",
+  "this PC does not use IPv4": "este PC no usa IPv4",
+  "this PC is not on a private local network": "este PC no está en una red local privada"
+}

@@ -1,0 +1,15 @@
+#pragma once
+#include <cstdint>
+
+enum class Stick { Left, Right };
+
+// They add input to the next GamePad readings for ms milliseconds.
+void inputPress(uint32_t mask, uint32_t ms);
+void inputStick(Stick stick, float x, float y, uint32_t ms);
+// GamePad screen coordinates in 1280x720
+void inputTouch(int x, int y, uint32_t ms);
+void inputRelease();
+bool inputActive();
+// How many times the game has read the GamePad: tells whether the command could arrive
+uint32_t inputReads();
+int gamepadBattery();

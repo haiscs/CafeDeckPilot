@@ -1,0 +1,17 @@
+# Private: the key and the address of your console
+config.json
+config.json.tmp
+# Made while using the program: they describe your console
+/logs/
+/files/
+/captures/
+# Builds
+/dist/
+/app/target/
+/plugin/build/
+*.map
+/sim/build/
+__pycache__/
+*.exe
+*.wps
+*.elf
