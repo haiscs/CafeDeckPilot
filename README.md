@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/main.png" width="760" alt="CafeDeckPilot window: the GamePad screen, the on-screen buttons and the activity list">
+  <img src="docs/screenshots/main.png" width="760" alt="CafeDeckPilot showing Mario Kart 8 on the TV of a real console, with the on-screen buttons and the activity list">
 </p>
 
 CafeDeckPilot shows the screen of your Wii U in a window, lets you press its buttons and touch its
@@ -45,7 +45,7 @@ you can watch in the window what they are doing.
 - lists everything done to the console, who asked for it and how it ended
 - has a complete command line for scripts and AI agents
 - only answers to PCs that have your key
-- speaks the 13 languages of the Wii U, and picks the one your console uses
+- has the [13 languages of the Wii U](#languages) inside the `.exe`, and picks the one your console uses
 - draws with Direct2D in software: no OpenGL, no Vulkan, nothing else to install
 
 ---
@@ -106,12 +106,18 @@ That's it: the screen of your console shows up in the window.
 - **Log**: the log of the plugin, always in English.
 
 <p align="center">
+  <img src="docs/screenshots/homebrew.png" width="760" alt="The Homebrew folder of the Wii U Menu on the GamePad, opened from the PC">
+</p>
+
+<p align="center">
   <img src="docs/screenshots/files.png" width="760" alt="Files tab with the drives of the console and what each one is">
 </p>
 
 <p align="center">
   <img src="docs/screenshots/apps.png" width="760" alt="Apps tab with the installed games and where each one is">
 </p>
+
+Every picture on this page was taken with a real console. The only edit is the blurred network address.
 
 It follows the light or dark theme of Windows, works with the keyboard (`Tab`, `Enter`, `Esc`) and
 fits in 800×600.
@@ -120,18 +126,48 @@ fits in 800×600.
 
 ## Languages
 
-The window uses the language set on your console, and changes with it. To pick another one, click the
-globe button.
+CafeDeckPilot was designed so that, in theory, **every language you can choose on a Wii U is already
+inside the `.exe`**. There are no language packs, nothing to download and nothing to set up: if your
+console speaks it, the window should too.
 
-English (United States, United Kingdom) · Français (Canada, France) · Deutsch · Italiano ·
-Nederlands · Português (Brasil, Portugal) · Русский · Español (Latinoamérica, España) · 日本語
+| Language | Regional variants | Code |
+|---|---|---|
+| English | United States | `en-US` |
+| | United Kingdom | `en-GB` |
+| French (Français) | Canada | `fr-CA` |
+| | France | `fr-FR` |
+| German (Deutsch) | | `de` |
+| Italian (Italiano) | | `it` |
+| Dutch (Nederlands) | | `nl` |
+| Portuguese (Português) | Brazil | `pt-BR` |
+| | Portugal | `pt-PT` |
+| Russian (Русский) | | `ru` |
+| Spanish (Español) | Latin America | `es-419` |
+| | Spain | `es-ES` |
+| Japanese (日本語) | | `ja` |
+
+**How it picks one**
+
+- The plugin reads the language of the console and its region, and the window changes to it on its own.
+  The region decides the variant: *Español* is Latin American on an American console and European on a
+  European one.
+- To use another one, click the globe button. *Same as the console* goes back to the automatic choice.
+- The messages the plugin shows on the console use the same languages.
+- If the console uses any other language, the window is in English.
 
 <p align="center">
-  <img src="docs/screenshots/languages.png" width="760" alt="Language list, with Same as the console selected">
+  <img src="docs/screenshots/languages.png" width="760" alt="List with the 13 languages, with Same as the console selected">
 </p>
 
-The translations were made with AI and native speakers haven't reviewed them yet. Corrections are
-very welcome: see [Translating](docs/TRANSLATING.md). The command line and the logs are always in English.
+**Why "in theory"**
+
+- The translations were made with AI and native speakers haven't reviewed them yet.
+- The automatic change has been seen on a real console with English (United States) and Spanish (Latin
+  America). The rest were tested with the simulator, and automatic checks make sure that no text is
+  missing or doesn't fit.
+
+Corrections are very welcome: see [Translating](docs/TRANSLATING.md). The command line and the logs
+are always in English.
 
 ---
 
@@ -187,7 +223,7 @@ Homebrew always carries some risk. Make a NAND backup first, and use this at you
 
 Checked on **one** American console (system 5.5.6) with Aroma: connection, captures of both screens,
 buttons, touch, the left stick, opening apps, menu, restart, turning it off, the file explorer, copies, updating the
-plugin and the language detection with a console in Latin American Spanish.
+plugin and the language detection with a console in Latin American Spanish and in English.
 
 Inside games, only captures and a button press on the title screen of *Mario Kart 8* were checked.
 
